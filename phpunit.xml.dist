@@ -12,4 +12,9 @@
             <directory>tests</directory>
         </testsuite>
     </testsuites>
+    <php>
+        <!-- the fake Sentry endpoint runs on 127.0.0.1, it must never be reached through a proxy -->
+        <env name="NO_PROXY" value="127.0.0.1,localhost" force="true"/>
+        <env name="no_proxy" value="127.0.0.1,localhost" force="true"/>
+    </php>
 </phpunit>

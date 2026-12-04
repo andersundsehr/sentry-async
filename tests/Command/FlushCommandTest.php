@@ -7,6 +7,8 @@ namespace AUS\SentryAsync\Tests\Command;
 use AUS\SentryAsync\Command\FlushCommand;
 use AUS\SentryAsync\Entry\Entry;
 use AUS\SentryAsync\Tests\Fixtures\InMemoryQueue;
+use GuzzleHttp\Client;
+use Http\Discovery\Psr18ClientDiscovery;
 use JsonException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -19,11 +21,14 @@ use function file;
 use function fsockopen;
 use function is_resource;
 use function json_decode;
+use function proc_close;
 use function proc_open;
 use function proc_terminate;
 use function sprintf;
 use function stream_socket_get_name;
 use function stream_socket_server;
+use function strrpos;
+use function substr;
 use function sys_get_temp_dir;
 use function tempnam;
 use function unlink;
@@ -43,6 +48,9 @@ final class FlushCommandTest extends TestCase
     /** @var resource|null */
     private $server;
 
+    /** @var array<int, resource> */
+    private array $pipes = [];
+
     private string $captureFile = '';
 
     private int $port = 0;
@@ -55,7 +63,7 @@ final class FlushCommandTest extends TestCase
         $server = proc_open(
             [PHP_BINARY, '-S', '127.0.0.1:' . $this->port, __DIR__ . '/../Fixtures/sentry-endpoint.php'],
             [['pipe', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
-            $pipes,
+            $this->pipes,
             null,
             ['SENTRY_ASYNC_CAPTURE_FILE' => $this->captureFile],
         );
@@ -69,15 +77,31 @@ final class FlushCommandTest extends TestCase
 
     protected function tearDown(): void
     {
+        foreach ($this->pipes as $pipe) {
+            if (is_resource($pipe)) {
+                fclose($pipe);
+            }
+        }
+
+        $this->pipes = [];
+
         if (is_resource($this->server)) {
             proc_terminate($this->server);
+            proc_close($this->server);
         }
+
+        $this->server = null;
 
         @unlink($this->captureFile);
     }
 
+    /**
+     * @throws JsonException
+     */
     public function testQueuedEntriesAreSentToTheSentryEnvelopeEndpointAndRemoved(): void
     {
+        self::assertInstanceOf(Client::class, Psr18ClientDiscovery::find(), 'the envelopes must be sent through Guzzle');
+
         $dsn = sprintf('http://public@127.0.0.1:%d/1', $this->port);
         $sentryClient = ClientBuilder::create(['dsn' => $dsn, 'default_integrations' => false])->getClient();
         $queue = new InMemoryQueue([new Entry('{"dsn":"https:\/\/123@sentry-dummy\/1"}')]);
