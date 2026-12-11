@@ -72,6 +72,30 @@ final class PackageTest extends TestCase
     }
 
     #[Test]
+    public function readOnlyLockFileOfAnotherUserStillLocks(): void
+    {
+        // e.g. created by the web server user, the flush cron runs as another user
+        $file = $this->directory . '/.queue.lock';
+        touch($file);
+        chmod($file, 0444);
+        if (is_writable($file)) {
+            self::markTestSkipped('file permissions are not enforced for this user (root)');
+        }
+
+        $queue = $this->queue();
+        self::assertNotNull($queue->push(new Entry('payload')));
+
+        $lock = $queue->openLockFile('.queue.lock');
+        $other = $queue->openLockFile('.queue.lock');
+        self::assertIsResource($lock);
+        self::assertIsResource($other);
+        self::assertTrue(flock($lock, LOCK_EX | LOCK_NB));
+        self::assertFalse(flock($other, LOCK_EX | LOCK_NB), 'a read-only handle must still lock exclusively');
+        fclose($lock);
+        fclose($other);
+    }
+
+    #[Test]
     public function pushIdentifierCanBeUsedForRemoval(): void
     {
         $queue = $this->queue();

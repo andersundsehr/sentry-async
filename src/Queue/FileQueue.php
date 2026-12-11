@@ -42,6 +42,21 @@ class FileQueue implements QueueInterface
         return $this->directory;
     }
 
+    /**
+     * Open a lock file inside the queue directory.
+     *
+     * The web server and the flush cron often run as different users: the first one creates the
+     * lock file, the other one may not be allowed to write to it. flock() does not need write
+     * access, so such a lock file is opened read-only instead.
+     *
+     * @return resource|false
+     */
+    public function openLockFile(string $name)
+    {
+        $file = $this->directory . $name;
+        return @fopen($file, 'c') ?: @fopen($file, 'r');
+    }
+
     public function count(): int
     {
         if (!is_dir($this->directory)) {
@@ -156,7 +171,7 @@ class FileQueue implements QueueInterface
             $content = $compressed;
         }
 
-        $lock = @fopen($this->directory . '.queue.lock', 'c');
+        $lock = $this->openLockFile('.queue.lock');
         if ($lock === false) {
             return null;
         }

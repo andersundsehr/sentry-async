@@ -58,7 +58,7 @@ class FlushCommand extends Command
         $lock = null;
         try {
             if ($this->queue instanceof FileQueue) {
-                $lock = @fopen($this->queue->getDirectory() . '.flush.lock', 'c');
+                $lock = $this->queue->openLockFile('.flush.lock');
                 if ($lock === false) {
                     $output->writeln('<error>Queue directory is unavailable</error>');
                     return Command::FAILURE;
@@ -356,7 +356,9 @@ class FlushCommand extends Command
         }
 
         // No event items: this probe does not report an error or transaction.
-        $probe = $this->compressPayload(json_encode(['dsn' => $dsn], JSON_THROW_ON_ERROR) . "\n");
+        $probe = $this->compressPayload(
+            json_encode(['dsn' => $dsn], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n"
+        );
         if ($probe === false) {
             $output->writeln('Gzip compression failed; sending plain', OutputInterface::VERBOSITY_VERBOSE);
             return false;
@@ -445,19 +447,21 @@ class FlushCommand extends Command
 
     private function replaceDsn(string $payload, string $dsn): string
     {
-        $newline = strpos($payload, "\n");
-        if ($newline === false) {
-            throw new InvalidArgumentException('Sentry envelope has no item separator', 1791886002);
+        // An envelope without items consists of the header only, the trailing newline is optional.
+        $headerLength = strpos($payload, "\n");
+        if ($headerLength === false) {
+            $headerLength = strlen($payload);
         }
 
-        $header = json_decode(substr($payload, 0, $newline), false, 512, JSON_THROW_ON_ERROR);
+        $header = json_decode(substr($payload, 0, $headerLength), false, 512, JSON_THROW_ON_ERROR);
         if (!$header instanceof stdClass) {
             throw new InvalidArgumentException('Malformed Sentry envelope header', 1791886003);
         }
 
         $header->dsn = $dsn;
         // Only rewrite the header: item bodies can contain arbitrary attachment bytes.
-        return json_encode($header, JSON_THROW_ON_ERROR) . substr($payload, $newline);
+        return json_encode($header, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
+            . substr($payload, $headerLength);
     }
 
     private function reduceTransactionSpans(string $payload): ?string

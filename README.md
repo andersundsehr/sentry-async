@@ -75,6 +75,8 @@ the existing format. Binary payloads are base64 encoded with a `payload_encoding
 marker; update flush workers before enabling producers of binary entries. Keep the
 same queue directory during deployment. Directory and file permissions continue to
 follow the process umask, so producers and workers need shared access as before.
+A lock file created by another user (e.g. the web server user) is opened read-only
+by the other processes: `flock()` does not need write access to the lock file.
 When zlib is unavailable, new entries are stored uncompressed; reading existing
 compressed entries still requires zlib.
 
@@ -94,7 +96,7 @@ successful delivery, and must provide their own concurrency control.
 Run `composer install` followed by `composer test` in the package checkout. The suite
 covers flushing, gzip fallback, persisted queue compatibility, binary payloads,
 concurrent producers, transport failures and Symfony container compilation. CI runs
-the tests across the supported PHP versions and Symfony 6.4, 7.4 and 8.0.
+the tests across the supported PHP versions, Symfony 6.4, 7.4 and 8.0, and Guzzle 7 and 8.
 
 ### Run the GitHub Actions workflow locally
 

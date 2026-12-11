@@ -10,6 +10,7 @@ use AUS\SentryAsync\Tests\Fixtures\InMemoryQueue;
 use GuzzleHttp\Client;
 use Http\Discovery\Psr18ClientDiscovery;
 use JsonException;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Sentry\ClientBuilder;
@@ -98,6 +99,7 @@ final class FlushCommandTest extends TestCase
     /**
      * @throws JsonException
      */
+    #[RequiresPhpExtension('zlib')]
     public function testQueuedEntriesAreSentToTheSentryEnvelopeEndpointAndRemoved(): void
     {
         self::assertInstanceOf(Client::class, Psr18ClientDiscovery::find(), 'the envelopes must be sent through Guzzle');
@@ -114,10 +116,19 @@ final class FlushCommandTest extends TestCase
 
         self::assertSame(
             [
+                // the gzip capability probe: an envelope without items
                 [
                     'method' => 'POST',
                     'uri' => '/api/1/envelope/',
                     'contentType' => 'application/x-sentry-envelope',
+                    'contentEncoding' => 'gzip',
+                    'body' => sprintf('{"dsn":"%s"}' . "\n", $dsn),
+                ],
+                [
+                    'method' => 'POST',
+                    'uri' => '/api/1/envelope/',
+                    'contentType' => 'application/x-sentry-envelope',
+                    'contentEncoding' => 'gzip',
                     'body' => sprintf('{"dsn":"%s"}', $dsn),
                 ],
             ],
