@@ -17,10 +17,9 @@
   ],
   "homepage": "https://www.andersundsehr.com",
   "require": {
-    "php": "~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0",
+    "php": "~8.2.0 || ~8.3.0 || ~8.4.0 || ~8.5.0 || ~8.6.0",
     "ext-fileinfo": "*",
-    "guzzlehttp/guzzle": "^7.9.3",
-    "http-interop/http-factory-guzzle": "^1.2.0",
+    "guzzlehttp/guzzle": "^7.9.3 || ^8.5",
     "php-http/discovery": "^1.20.0",
     "psr/http-client": "^1.0.3",
     "psr/http-factory": "^1.1.0",
@@ -45,7 +44,7 @@
   },
   "autoload-dev": {
     "psr-4": {
-      "AUS\\SentryAsync\\Tests\\": "Tests/"
+      "AUS\\SentryAsync\\Tests\\": "tests/"
     }
   },
   "config": {
