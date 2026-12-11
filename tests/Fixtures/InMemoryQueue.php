@@ -7,12 +7,13 @@ namespace AUS\SentryAsync\Tests\Fixtures;
 use AUS\SentryAsync\Entry\EntryInterface;
 use AUS\SentryAsync\Queue\QueueInterface;
 
-use function array_key_first;
 use function array_key_last;
 use function count;
 
 final class InMemoryQueue implements QueueInterface
 {
+    private int $lastKey = -1;
+
     /**
      * @param array<int, EntryInterface> $entries
      */
@@ -20,15 +21,21 @@ final class InMemoryQueue implements QueueInterface
     {
     }
 
+    /**
+     * Like FileQueue: returns every entry once per iteration, only remove() deletes it.
+     */
     public function pop(string &$identifier): ?EntryInterface
     {
-        $key = array_key_first($this->entries);
-        if (null === $key) {
-            return null;
+        foreach ($this->entries as $key => $entry) {
+            if ($key > $this->lastKey) {
+                $this->lastKey = $key;
+                $identifier = (string)$key;
+                return $entry;
+            }
         }
 
-        $identifier = (string)$key;
-        return $this->entries[$key];
+        $this->lastKey = -1;
+        return null;
     }
 
     public function push(EntryInterface $entry): string
